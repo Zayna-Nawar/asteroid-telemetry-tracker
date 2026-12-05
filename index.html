@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Asteroid Telemetry Tracker</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: #0b0f19;
+      color: #e2e8f0;
+      margin: 0;
+      padding: 2rem;
+    }
+    h1 {
+      color: #38bdf8;
+      margin-bottom: 0.25rem;
+    }
+    .subtitle {
+      color: #94a3b8;
+      margin-bottom: 2rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 1.5rem;
+    }
+    .card h2 {
+      margin-top: 0;
+      color: #f8fafc;
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+    }
+    .hazardous { background: #7f1d1d; color: #fca5a5; }
+    .safe { background: #14532d; color: #86efac; }
+    p { margin: 0.4rem 0; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <h1>Near-Earth Asteroid Telemetry</h1>
+  <p class="subtitle">Live Close-Approach Tracking Dashboard</p>
+  <div id="dashboard" class="grid">Loading telemetry data...</div>
+
+  <script>
+    async function loadTelemetry() {
+      const container = document.getElementById('dashboard');
+      try {
+        const response = await fetch('telemetryData.json');
+        const asteroids = await response.json();
+
+        container.innerHTML = asteroids.map(ast => `
+          <div class="card">
+            <h2>${ast.name}</h2>
+            <span class="badge ${ast.hazardous ? 'hazardous' : 'safe'}">
+              ${ast.hazardous ? 'Potentially Hazardous' : 'Non-Hazardous'}
+            </span>
+            <p><strong>Close Approach:</strong> ${ast.close_approach_date}</p>
+            <p><strong>Miss Distance:</strong> ${ast.nominal_distance_km.toLocaleString()} km</p>
+            <p><strong>Velocity:</strong> ${ast.velocity_kms} km/s</p>
+          </div>
+        `).join('');
+      } catch (err) {
+        container.innerHTML = '<p>Unable to load telemetryData.json. Run via a local server (like Live Server) to view.</p>';
+      }
+    }
+    loadTelemetry();
+  </script>
+</body>
+</html>

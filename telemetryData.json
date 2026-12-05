@@ -1,0 +1,23 @@
+[
+  {
+    "name": "2026 YR4",
+    "nominal_distance_km": 380000,
+    "velocity_kms": 14.5,
+    "close_approach_date": "2026-11-25",
+    "hazardous": true
+  },
+  {
+    "name": "2023 DW",
+    "nominal_distance_km": 1800000,
+    "velocity_kms": 24.2,
+    "close_approach_date": "2026-12-01",
+    "hazardous": false
+  },
+  {
+    "name": "99942 Apophis",
+    "nominal_distance_km": 31000,
+    "velocity_kms": 30.7,
+    "close_approach_date": "2029-04-13",
+    "hazardous": true
+  }
+]
