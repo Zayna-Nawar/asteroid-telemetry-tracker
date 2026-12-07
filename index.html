@@ -4,77 +4,129 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Asteroid Telemetry Tracker</title>
-  <style>
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      background-color: #0b0f19;
-      color: #e2e8f0;
-      margin: 0;
-      padding: 2rem;
-    }
-    h1 {
-      color: #38bdf8;
-      margin-bottom: 0.25rem;
-    }
-    .subtitle {
-      color: #94a3b8;
-      margin-bottom: 2rem;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 1.5rem;
-    }
-    .card {
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 10px;
-      padding: 1.5rem;
-    }
-    .card h2 {
-      margin-top: 0;
-      color: #f8fafc;
-    }
-    .badge {
-      display: inline-block;
-      padding: 0.25rem 0.6rem;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      margin-bottom: 1rem;
-    }
-    .hazardous { background: #7f1d1d; color: #fca5a5; }
-    .safe { background: #14532d; color: #86efac; }
-    p { margin: 0.4rem 0; color: #cbd5e1; }
-  </style>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>Near-Earth Asteroid Telemetry</h1>
-  <p class="subtitle">Live Close-Approach Tracking Dashboard</p>
-  <div id="dashboard" class="grid">Loading telemetry data...</div>
+  <header>
+    <h1>Near-Earth Asteroid Telemetry</h1>
+    <p class="subtitle">Live Close-Approach Tracking Dashboard</p>
+    <p class="intro">Monitoring close-approach telemetry data for Near-Earth Objects. Track miss distances, velocities, and potential hazard warnings in real time.</p>
+    <p id="timestamp" class="timestamp">Connecting to NASA API...</p>
+  </header>
+
+  <div class="controls">
+    <label for="sortSelect">Sort by:</label>
+    <select id="sortSelect">
+      <option value="date">Closest Date</option>
+      <option value="distance">Closest Miss Distance</option>
+    </select>
+  </div>
+
+  <h2>Upcoming Approaches</h2>
+  <div id="upcoming-dashboard" class="grid">Loading upcoming telemetry...</div>
+
+  <h2>Past Approaches</h2>
+  <div id="past-dashboard" class="grid">Loading past telemetry...</div>
 
   <script>
-    async function loadTelemetry() {
-      const container = document.getElementById('dashboard');
-      try {
-        const response = await fetch('telemetryData.json');
-        const asteroids = await response.json();
+ let allAsteroids = [];
 
-        container.innerHTML = asteroids.map(ast => `
+    function renderAsteroids() {
+      const sortBy = document.getElementById('sortSelect').value;
+      const upcomingContainer = document.getElementById('upcoming-dashboard');
+      const pastContainer = document.getElementById('past-dashboard');
+      const now = Date.now();
+
+      const upcoming = [];
+      const past = [];
+
+      allAsteroids.forEach(ast => {
+        const approach = ast.close_approach_data[0] || {};
+        const epoch = approach.epoch_date_close_approach || 0;
+        if (epoch >= now) {
+          upcoming.push(ast);
+        } else {
+          past.push(ast);
+        }
+      });
+
+      const sortFn = (a, b) => {
+        const appA = a.close_approach_data[0] || {};
+        const appB = b.close_approach_data[0] || {};
+        if (sortBy === 'distance') {
+          const distA = parseFloat(appA.miss_distance?.kilometers || Infinity);
+          const distB = parseFloat(appB.miss_distance?.kilometers || Infinity);
+          return distA - distB;
+        }
+        return (appA.epoch_date_close_approach || 0) - (appB.epoch_date_close_approach || 0);
+      };
+
+      upcoming.sort(sortFn);
+      past.sort((a, b) => sortBy === 'date'
+        ? (b.close_approach_data[0]?.epoch_date_close_approach || 0) - (a.close_approach_data[0]?.epoch_date_close_approach || 0)
+        : sortFn(a, b)
+      );
+
+      const createCard = ast => {
+        const closeApproach = ast.close_approach_data[0] || {};
+        const missDistanceKm = closeApproach.miss_distance ? parseFloat(closeApproach.miss_distance.kilometers).toLocaleString() : 'N/A';
+        const velocityKms = closeApproach.relative_velocity ? parseFloat(closeApproach.relative_velocity.kilometers_per_second).toFixed(2) : 'N/A';
+        const approachDate = closeApproach.close_approach_date_full || closeApproach.close_approach_date || 'N/A';
+        const isHazardous = ast.is_potentially_hazardous_asteroid;
+
+        return `
           <div class="card">
             <h2>${ast.name}</h2>
-            <span class="badge ${ast.hazardous ? 'hazardous' : 'safe'}">
-              ${ast.hazardous ? 'Potentially Hazardous' : 'Non-Hazardous'}
+            <span class="badge ${isHazardous ? 'hazardous' : 'safe'}">
+              ${isHazardous ? 'Potentially Hazardous' : 'Non-Hazardous'}
             </span>
-            <p><strong>Close Approach:</strong> ${ast.close_approach_date}</p>
-            <p><strong>Miss Distance:</strong> ${ast.nominal_distance_km.toLocaleString()} km</p>
-            <p><strong>Velocity:</strong> ${ast.velocity_kms} km/s</p>
+            <p><strong>Close Approach:</strong> ${approachDate}</p>
+            <p><strong>Miss Distance:</strong> ${missDistanceKm} km</p>
+            <p><strong>Velocity:</strong> ${velocityKms} km/s</p>
           </div>
-        `).join('');
+        `;
+      };
+
+      upcomingContainer.innerHTML = upcoming.length
+        ? upcoming.map(createCard).join('')
+        : '<p>No upcoming close approaches in this date range.</p>';
+
+      pastContainer.innerHTML = past.length
+        ? past.map(createCard).join('')
+        : '<p>No past close approaches in this date range.</p>';
+    }
+
+    async function loadTelemetry() {
+      const upcomingContainer = document.getElementById('upcoming-dashboard');
+      const pastContainer = document.getElementById('past-dashboard');
+      const timestampEl = document.getElementById('timestamp');
+
+      try {
+        const response = await fetch('https://api.nasa.gov/neo/rest/v1/feed?api_key=DEMO_KEY');
+        if (!response.ok) {
+          throw new Error('NASA service temporarily unavailable');
+        }
+        const data = await response.json();
+
+        const dateKeys = Object.keys(data.near_earth_objects);
+        allAsteroids = [];
+        dateKeys.forEach(date => {
+          allAsteroids = allAsteroids.concat(data.near_earth_objects[date]);
+        });
+
+        renderAsteroids();
+
+        const now = new Date().toLocaleString();
+        timestampEl.innerHTML = `Data source: NASA JPL NeoWs API &bull; Last updated: ${now}`;
       } catch (err) {
-        container.innerHTML = '<p>Unable to load telemetryData.json. Run via a local server (like Live Server) to view.</p>';
+        const friendlyError = '<p class="error-msg">We could not load live asteroid data right now. Please check your internet connection or refresh the page in a few minutes.</p>';
+        upcomingContainer.innerHTML = friendlyError;
+        pastContainer.innerHTML = '';
+        timestampEl.innerHTML = 'Data source: NASA JPL NeoWs API (Temporarily unavailable)';
       }
     }
+
+    document.getElementById('sortSelect').addEventListener('change', renderAsteroids);
     loadTelemetry();
   </script>
 </body>
